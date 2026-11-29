@@ -24,10 +24,14 @@ public class PlayerListener implements Listener {
         Player player = event.getPlayer();
         plugin.getItemSyncManager().syncPlayer(player);
 
-        if (player.hasPermission("customticket.admin") && plugin.getConfigManager().updateNotifyOp()) {
+        // 有 HttpHub 時由 HttpHub 統一提醒（避免重複提醒與重複查詢）
+        if (player.hasPermission("customticket.version") && plugin.getConfigManager().updateNotifyOnJoin()
+                && !Bukkit.getPluginManager().isPluginEnabled("HttpHub")) {
+            java.util.UUID id = player.getUniqueId();
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (player.isOnline()) plugin.getUpdateChecker().notifyIfAvailable(player);
-            }, 40L);
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) plugin.getUpdateChecker().notifyIfAvailable(p);
+            }, 60L);
         }
     }
 
@@ -40,6 +44,7 @@ public class PlayerListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         plugin.getChatInputManager().cancelSilently(event.getPlayer().getUniqueId());
+        plugin.getCooldownManager().cleanup(event.getPlayer().getUniqueId());
         plugin.getEditorManager().end(event.getPlayer().getUniqueId());
     }
 }

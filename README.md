@@ -38,7 +38,8 @@
 | `/ct del <名稱>` | 刪除門票（也可以用 `/ct delete`） |
 | `/ct give <名稱> [玩家] [數量]` | 給予門票，不填玩家就是給自己，不填數量就是 1 張 |
 | `/ct list` | 查看所有門票，點擊名稱可以快速填入給予指令 |
-| `/ct reload` | 重新載入設定與門票 |
+| `/ct reload` | 重新載入設定、訊息與門票 |
+| `/ct version` | 查看版本並檢查更新（`customticket.version`，有新版時登入 3 秒後提醒） |
 | `/ct help` | 顯示指令說明 |
 
 門票名稱只能使用英文字母、數字、底線 `_` 和減號 `-`。這個名稱只用在指令裡，門票在遊戲中顯示的名字可以另外設定成中文。
@@ -82,7 +83,7 @@
 |---|---|
 | `[console]` | 由伺服器後台執行（不加標籤時預設就是這個） |
 | `[player]` | 由玩家自己執行，會受玩家本身的權限限制 |
-| `[op]` | 暫時給玩家管理員身分執行，執行完立刻取消 |
+| `[op]` | 暫時給玩家管理員身分執行，執行完立刻取消。**預設關閉**，要在 config.yml 把 `commands.allow-op-prefix` 改成 `true`；關閉時以玩家身分執行 |
 | `[message]` | 不是指令，而是傳一段訊息給玩家 |
 
 指令中可以使用以下文字，執行時會自動換成對應的內容：
@@ -109,11 +110,13 @@
 
 ## 設定檔
 
+所有顯示文字都在 `plugins/CustomTicket/messages.yml`；門票檔放在 `data/`，可以用子資料夾分類；冷卻時間會存檔，重啟後不會被繞過。
+
 `plugins/CustomTicket/config.yml` 可以修改：
 
-- 插件訊息開頭的文字（`prefix`）
-- 所有提示訊息與介面標題
-- 是否檢查新版本、是否提醒管理員
+- 是否在啟動時檢查新版本、是否在登入時提醒（`update-checker`）
+- 是否允許 `[op]` 前綴（`commands.allow-op-prefix`，預設關閉）
+- 冷卻資料的存檔間隔（`storage.save-interval-seconds`）
 - 聊天欄輸入的等待時間
 
 插件更新後，如果新版本多了設定項目，會自動加進你原本的設定檔，不會覆蓋你改過的內容。
@@ -176,7 +179,8 @@ Supported versions: 1.21.x, 26.x
 | `/ct del <name>` | Delete a ticket (`/ct delete` also works) |
 | `/ct give <name> [player] [amount]` | Give tickets. Leave out the player to give to yourself, leave out the amount to give 1 |
 | `/ct list` | List all tickets. Click a name to quickly fill in the give command |
-| `/ct reload` | Reload settings and tickets |
+| `/ct reload` | Reload settings, messages and tickets |
+| `/ct version` | Show the version and check for updates (`customticket.version`; reminded 3 seconds after joining) |
 | `/ct help` | Show command help |
 
 Ticket names can only use English letters, numbers, underscores `_`, and hyphens `-`. This name is only used in commands. The name shown in-game can be set separately, in any language.
@@ -220,7 +224,7 @@ You can put a tag in front of each command to decide who runs it:
 |---|---|
 | `[console]` | Run by the server console (this is the default if no tag is given) |
 | `[player]` | Run by the player, limited by the player's own permissions |
-| `[op]` | Run by the player with temporary operator status, removed right after |
+| `[op]` | Run by the player with temporary operator status, removed right after. **Off by default**: set `commands.allow-op-prefix: true`; otherwise it runs as the player |
 | `[message]` | Not a command; sends a message to the player |
 
 You can use the following text in commands. It is replaced automatically when the command runs:
@@ -246,6 +250,8 @@ The leading `/` in a command is optional.
 ---
 
 ## Config File
+
+All text is in `plugins/CustomTicket/messages.yml`; ticket files in `data/` may be organised in subfolders; cooldowns are saved across restarts.
 
 In `plugins/CustomTicket/config.yml` you can change:
 

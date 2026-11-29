@@ -47,7 +47,12 @@ public final class CustomTicket extends JavaPlugin {
         ticketManager = new TicketManager(this);
         ticketManager.loadAll();
         itemSyncManager = new ItemSyncManager(ticketManager);
-        cooldownManager = new CooldownManager();
+        // 上次在 [op] 執行途中崩潰時殘留的 OP 取消
+        clre20.customTicket.manager.OpGuard.restore(this);
+        cooldownManager = new CooldownManager(this);
+        cooldownManager.load();
+        long save = configManager.saveIntervalSeconds() * 20L;
+        Bukkit.getScheduler().runTaskTimer(this, cooldownManager::saveAsync, save, save);
         commandExecutorService = new CommandExecutorService(this);
         chatInputManager = new ChatInputManager(this);
         editorManager = new EditorManager();
@@ -59,7 +64,7 @@ public final class CustomTicket extends JavaPlugin {
             command.setExecutor(executor);
             command.setTabCompleter(executor);
         } else {
-            getLogger().severe("plugin.yml 中找不到 cticket 指令！");
+            getLogger().severe(configManager.console("command-missing"));
         }
 
         var pm = Bukkit.getPluginManager();
@@ -71,12 +76,13 @@ public final class CustomTicket extends JavaPlugin {
         itemSyncManager.syncOnlinePlayers();
 
         log("&8==========================================");
-        log("&6 CustomTicket &7(C-Ticket) &ev" + getPluginMeta().getVersion() + " &a已啟用");
-        log("&7 作者: Clre20 | 支援版本: 1.21.x / 26.x");
+        for (String line : configManager.rawList("console.banner", "%version%", getPluginMeta().getVersion())) {
+            log(line);
+        }
         log("&8==========================================");
 
         if (getServer().getPluginManager().isPluginEnabled("HttpHub") && clre20.httpHub.api.HttpHubAPI.isAvailable()) {
-            clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, "clre20/CustomTicket", getPluginMeta().getVersion(), "customticket.admin", null);
+            clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, "clre20/CustomTicket", getPluginMeta().getVersion(), "customticket.version", null);
         } else if (configManager.updateCheckEnabled()) {
             updateChecker.check(result -> {
                 if (result.success() && result.newer()) {
@@ -96,6 +102,7 @@ public final class CustomTicket extends JavaPlugin {
         }
         if (chatInputManager != null) chatInputManager.clearAll();
         if (editorManager != null) editorManager.clearAll();
+        if (cooldownManager != null) cooldownManager.saveNow();
         instance = null;
     }
 

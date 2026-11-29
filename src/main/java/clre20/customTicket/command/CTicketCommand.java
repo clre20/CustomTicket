@@ -27,9 +27,10 @@ import java.util.UUID;
 public class CTicketCommand implements CommandExecutor, TabCompleter {
 
     private static final String ADMIN = "customticket.admin";
+    private static final String VERSION = "customticket.version";
     private static final int MAX_GIVE = 2304;
     private static final List<String> SUBCOMMANDS = List.of(
-            "create", "del", "delete", "give", "edit", "help", "list", "reload");
+            "create", "del", "delete", "give", "edit", "help", "list", "reload", "version");
 
     private final CustomTicket plugin;
 
@@ -48,7 +49,7 @@ public class CTicketCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
                              @NotNull String label, @NotNull String[] args) {
-        if (args.length == 0) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("version")) {
             handleVersion(sender);
             return true;
         }
@@ -72,7 +73,11 @@ public class CTicketCommand implements CommandExecutor, TabCompleter {
 
     private void handleVersion(CommandSender sender) {
         cfg().send(sender, "version", "%version%", plugin.getUpdateChecker().currentVersion());
-        if (!sender.hasPermission(ADMIN)) return;
+        if (!sender.hasPermission(VERSION)) return;
+        if (!cfg().updateCheckEnabled()) {
+            cfg().send(sender, "update-disabled");
+            return;
+        }
         cfg().send(sender, "update-checking");
         plugin.getUpdateChecker().check(result -> plugin.getUpdateChecker().report(sender, result));
     }
@@ -235,7 +240,10 @@ public class CTicketCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String alias, @NotNull String[] args) {
-        if (!sender.hasPermission(ADMIN)) return List.of();
+        if (!sender.hasPermission(ADMIN)) {
+            return args.length == 1 && sender.hasPermission(VERSION) && "version".startsWith(args[0].toLowerCase(Locale.ROOT))
+                    ? List.of("version") : List.of();
+        }
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
             options.addAll(SUBCOMMANDS);

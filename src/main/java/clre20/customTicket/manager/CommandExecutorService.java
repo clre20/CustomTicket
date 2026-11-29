@@ -34,8 +34,8 @@ public class CommandExecutorService {
             } catch (Exception e) {
                 Throwable root = e;
                 while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-                plugin.getLogger().log(Level.WARNING, "執行門票指令失敗 (" + line + ")，原因: "
-                        + root.getClass().getSimpleName() + ": " + root.getMessage(), e);
+                plugin.getLogger().log(Level.WARNING, plugin.getConfigManager().console("command-failed",
+                        "%command%", line, "%reason%", root.getClass().getSimpleName() + ": " + root.getMessage()), e);
             }
         }
     }
@@ -65,17 +65,35 @@ public class CommandExecutorService {
         switch (type) {
             case PLAYER -> player.performCommand(content);
             case OP -> {
+                if (!plugin.getConfigManager().allowOpPrefix()) {
+                    // 預設不允許暫時給 OP：改用玩家身分執行
+                    if (warnedOp.add(line)) {
+                        plugin.getLogger().warning(plugin.getConfigManager().console("op-disabled", "%command%", line));
+                    }
+                    player.performCommand(content);
+                    return;
+                }
                 boolean wasOp = player.isOp();
+                if (wasOp) {
+                    player.performCommand(content);
+                    return;
+                }
+                // 先記下來：伺服器若在這一刻崩潰，下次啟動會把這個玩家的 OP 取消
+                OpGuard.mark(plugin, player.getUniqueId());
                 try {
-                    if (!wasOp) player.setOp(true);
+                    player.setOp(true);
                     player.performCommand(content);
                 } finally {
-                    if (!wasOp) player.setOp(false);
+                    player.setOp(false);
+                    OpGuard.unmark(plugin, player.getUniqueId());
                 }
             }
             default -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), content);
         }
     }
+
+    /** 已經提示過「[op] 未開啟」的指令（每條只提示一次）。 */
+    private final java.util.Set<String> warnedOp = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public static String applyPlaceholders(Player player, String text) {
         Location loc = player.getLocation();
@@ -91,9 +109,10 @@ public class CommandExecutorService {
     /** 取得指令的類型標籤（介面顯示用）。 */
     public static String typeLabel(String line) {
         String lower = line == null ? "" : line.trim().toLowerCase(Locale.ROOT);
-        if (lower.startsWith(PLAYER)) return "&b玩家";
-        if (lower.startsWith(OP)) return "&cOP";
-        if (lower.startsWith(MESSAGE)) return "&d訊息";
-        return "&a控制台";
+        var cfg = CustomTicket.getInstance().getConfigManager();
+        if (lower.startsWith(PLAYER)) return cfg.text("type-player");
+        if (lower.startsWith(OP)) return cfg.text("type-op");
+        if (lower.startsWith(MESSAGE)) return cfg.text("type-message");
+        return cfg.text("type-console");
     }
 }

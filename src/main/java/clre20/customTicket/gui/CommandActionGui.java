@@ -31,11 +31,12 @@ public class CommandActionGui extends EditorGui {
     private void render() {
         String cmd = session.getDraft().getCommands().get(index);
         inventory.setItem(SLOT_INFO, button(Material.PAPER, "&e#" + (index + 1) + " " + CommandExecutorService.typeLabel(cmd), "&f" + cmd));
-        inventory.setItem(SLOT_EDIT, button(Material.WRITABLE_BOOK, "&e編輯", "&7重新輸入此指令"));
-        inventory.setItem(SLOT_UP, button(Material.LIME_STAINED_GLASS_PANE, "&a上移"));
-        inventory.setItem(SLOT_DOWN, button(Material.YELLOW_STAINED_GLASS_PANE, "&e下移"));
-        inventory.setItem(SLOT_DELETE, button(Material.LAVA_BUCKET, "&c刪除", "&7刪除此指令"));
-        inventory.setItem(SLOT_BACK, button(Material.ARROW, "&e返回", "&7回到指令列表"));
+        var cfg = plugin.getConfigManager();
+        inventory.setItem(SLOT_EDIT, button(Material.WRITABLE_BOOK, cfg.text("action.edit.name"), cfg.lines("action.edit.lore")));
+        inventory.setItem(SLOT_UP, button(Material.LIME_STAINED_GLASS_PANE, cfg.text("action.up")));
+        inventory.setItem(SLOT_DOWN, button(Material.YELLOW_STAINED_GLASS_PANE, cfg.text("action.down")));
+        inventory.setItem(SLOT_DELETE, button(Material.LAVA_BUCKET, cfg.text("action.delete.name"), cfg.lines("action.delete.lore")));
+        inventory.setItem(SLOT_BACK, button(Material.ARROW, cfg.text("action.back.name"), cfg.lines("action.back.lore")));
         fill(Material.GRAY_STAINED_GLASS_PANE);
     }
 

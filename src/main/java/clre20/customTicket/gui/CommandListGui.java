@@ -26,21 +26,17 @@ public class CommandListGui extends EditorGui {
         List<String> commands = session.getDraft().getCommands();
         for (int i = 0; i < commands.size() && i < MAX_COMMANDS; i++) {
             String cmd = commands.get(i);
-            inventory.setItem(i, button(Material.PAPER, "&e#" + (i + 1) + " " + CommandExecutorService.typeLabel(cmd),
-                    "&f" + cmd, "", "&a左鍵 &7編輯 / 刪除 / 排序"));
+            inventory.setItem(i, button(Material.PAPER, plugin.getConfigManager().text("list.entry.name", "%index%", i + 1,
+                    "%type%", CommandExecutorService.typeLabel(cmd)), plugin.getConfigManager().lines("list.entry.lore", "%command%", cmd)));
         }
         for (int i = MAX_COMMANDS; i < 54; i++) {
             inventory.setItem(i, button(Material.BLACK_STAINED_GLASS_PANE, " "));
         }
-        inventory.setItem(SLOT_BACK, button(Material.ARROW, "&e返回", "&7回到門票編輯"));
+        inventory.setItem(SLOT_BACK, button(Material.ARROW, plugin.getConfigManager().text("list.back.name"),
+                plugin.getConfigManager().lines("list.back.lore")));
         if (commands.size() < MAX_COMMANDS) {
-            inventory.setItem(SLOT_ADD, button(Material.LIME_DYE, "&a新增指令",
-                    "&7前綴: &a[console] &7控制台 (預設)",
-                    "&7      &b[player] &7玩家身分",
-                    "&7      &c[op] &7暫時給予 OP 執行",
-                    "&7      &d[message] &7傳送訊息給玩家",
-                    "&7變數: &f%player% %uuid% %world% %x% %y% %z%",
-                    "", "&a左鍵 &7新增"));
+            inventory.setItem(SLOT_ADD, button(Material.LIME_DYE, plugin.getConfigManager().text("list.add.name"),
+                    plugin.getConfigManager().lines("list.add.lore")));
         }
     }
 

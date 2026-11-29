@@ -43,6 +43,8 @@ public class ItemSyncManager {
 
     /** 若物品是過期的門票，回傳更新後的物品；否則回傳 null。 */
     public ItemStack refresh(ItemStack item) {
+        // 先用種類過濾：大部分物品不是門票，不讀 PDC
+        if (item == null || !ticketManager.isTicketMaterial(item.getType())) return null;
         String id = ticketManager.getTicketId(item);
         if (id == null) return null;
         Ticket ticket = ticketManager.get(id);

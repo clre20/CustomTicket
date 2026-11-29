@@ -1,7 +1,7 @@
 name: CustomTicket
 description: 自訂門票插件 - 以箱子介面建立右鍵執行指令的門票
 prefix: CTicket
-version: '${version}'
+version: '${project.version}'
 
 main: clre20.customTicket.CustomTicket
 api-version: '1.21'
@@ -14,11 +14,14 @@ commands:
   cticket:
     description: CustomTicket 主指令
     aliases: [ c-ticket, ct ]
-    usage: /<command> [help|create|del|give|edit|list|reload]
+    usage: /<command> [help|create|del|give|edit|list|reload|version]
 
 permissions:
   customticket.admin:
     description: 使用所有 CustomTicket 管理指令
+    default: op
+  customticket.version:
+    description: /ct version 檢查更新，有新版時登入 3 秒後提醒
     default: op
   customticket.use:
     description: 使用門票

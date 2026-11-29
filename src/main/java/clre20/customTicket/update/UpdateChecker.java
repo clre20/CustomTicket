@@ -18,17 +18,18 @@ public class UpdateChecker {
 
     public static final String REPO = "clre20/CustomTicket";
     public static final String RELEASES_URL = "https://github.com/" + REPO + "/releases";
-    private static final String API_URL = "https://api.github.com/repos/" + REPO + "/releases/latest";
 
-    public record Result(boolean success, boolean newer, String latest, String url, String error) {
+    /** newer：GitHub 比較新；dev：目前版本比 GitHub 新（開發版）。 */
+    public record Result(boolean success, boolean newer, boolean dev, String latest, String url, String error) {
     }
 
+    private static final long CACHE_MS = 10 * 60 * 1000L;
+    private static final long FAIL_CACHE_MS = 60 * 1000L;
+
     private final CustomTicket plugin;
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
     private volatile Result lastResult;
+    private long checkedAt;
+    private java.util.concurrent.CompletableFuture<Result> inFlight;
 
     public UpdateChecker(CustomTicket plugin) {
         this.plugin = plugin;
@@ -38,40 +39,45 @@ public class UpdateChecker {
         return plugin.getPluginMeta().getVersion();
     }
 
-    /** 非同步檢查，回呼在主執行緒執行。 */
+    /** 檢查（10 分鐘內用快取，不會定時輪詢；讀 github.com 轉址，不受 API 次數限制）。回呼在主執行緒。 */
     public void check(Consumer<Result> callback) {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            Result result = doCheck();
-            lastResult = result;
+        java.util.concurrent.CompletableFuture<Result> f;
+        synchronized (this) {
+            long now = System.currentTimeMillis();
+            Result cached = lastResult;
+            long ttl = cached != null && !cached.success() ? FAIL_CACHE_MS : CACHE_MS;
+            if (cached != null && now - checkedAt < ttl) {
+                f = java.util.concurrent.CompletableFuture.completedFuture(cached);
+            } else if (inFlight != null) {
+                f = inFlight;
+            } else {
+                checkedAt = now;
+                f = UpdateLookup.latest(REPO, "CustomTicket/" + currentVersion()).handle((latest, err) -> {
+                    Result r;
+                    if (err != null) {
+                        Throwable c = err.getCause() != null ? err.getCause() : err;
+                        r = new Result(false, false, false, null, RELEASES_URL, c.getClass().getSimpleName());
+                    } else if (latest == null) {
+                        r = new Result(false, false, false, null, RELEASES_URL,
+                                plugin.getConfigManager().raw("messages.update-no-release"));
+                    } else {
+                        int cmp = UpdateLookup.compare(latest, currentVersion());
+                        r = new Result(true, cmp > 0, cmp < 0, latest, RELEASES_URL + "/tag/v" + latest, null);
+                    }
+                    synchronized (UpdateChecker.this) {
+                        lastResult = r;
+                        inFlight = null;
+                    }
+                    return r;
+                });
+                inFlight = f;
+            }
+        }
+        f.thenAccept(result -> {
             if (callback != null && plugin.isEnabled()) {
                 Bukkit.getScheduler().runTask(plugin, () -> callback.accept(result));
             }
         });
-    }
-
-    private Result doCheck() {
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(API_URL))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("User-Agent", "CustomTicket-UpdateChecker")
-                    .header("Accept", "application/vnd.github+json")
-                    .GET()
-                    .build();
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() == 404) {
-                return new Result(false, false, null, RELEASES_URL, "尚未發布任何版本");
-            }
-            if (response.statusCode() != 200) {
-                return new Result(false, false, null, RELEASES_URL, "HTTP " + response.statusCode());
-            }
-            JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
-            String tag = json.get("tag_name").getAsString();
-            String url = json.has("html_url") ? json.get("html_url").getAsString() : RELEASES_URL;
-            String latest = normalize(tag);
-            return new Result(true, compare(latest, normalize(currentVersion())) > 0, latest, url, null);
-        } catch (Exception e) {
-            return new Result(false, false, null, RELEASES_URL, e.getClass().getSimpleName() + ": " + e.getMessage());
-        }
     }
 
     /** 將結果傳送給指定對象。 */
@@ -81,43 +87,17 @@ public class UpdateChecker {
             cfg.send(sender, "update-failed", "%error%", result.error());
         } else if (result.newer()) {
             cfg.send(sender, "update-available", "%latest%", result.latest(), "%version%", currentVersion(), "%url%", result.url());
+        } else if (result.dev()) {
+            cfg.send(sender, "update-dev", "%latest%", result.latest(), "%version%", currentVersion());
         } else {
             cfg.send(sender, "update-latest");
         }
     }
 
-    /** 若上次檢查發現新版本，提醒指定對象。 */
+    /** 有新版本時提醒（必要時先查詢，10 分鐘快取）。 */
     public void notifyIfAvailable(CommandSender sender) {
-        Result result = lastResult;
-        if (result != null && result.success() && result.newer()) report(sender, result);
-    }
-
-    private static String normalize(String version) {
-        String v = version.trim();
-        if (v.startsWith("v") || v.startsWith("V")) v = v.substring(1);
-        int dash = v.indexOf('-');
-        return dash >= 0 ? v.substring(0, dash) : v;
-    }
-
-    /** 逐段比較數字版本號，a > b 回傳正數。 */
-    static int compare(String a, String b) {
-        String[] pa = a.split("\\.");
-        String[] pb = b.split("\\.");
-        for (int i = 0; i < Math.max(pa.length, pb.length); i++) {
-            int na = i < pa.length ? parse(pa[i]) : 0;
-            int nb = i < pb.length ? parse(pb[i]) : 0;
-            if (na != nb) return Integer.compare(na, nb);
-        }
-        return 0;
-    }
-
-    private static int parse(String part) {
-        String digits = part.replaceAll("\\D.*$", "");
-        if (digits.isEmpty()) return 0;
-        try {
-            return Integer.parseInt(digits);
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        check(result -> {
+            if (result.success() && result.newer()) report(sender, result);
+        });
     }
 }

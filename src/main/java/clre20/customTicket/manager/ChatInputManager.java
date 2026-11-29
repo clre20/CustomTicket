@@ -53,7 +53,7 @@ public class ChatInputManager {
         session.timeoutTask().cancel();
         String text = message.trim();
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (text.equalsIgnoreCase("cancel") || text.equals("取消")) {
+            if (text.equalsIgnoreCase("cancel") || text.equals(plugin.getConfigManager().raw("words.cancel"))) {
                 plugin.getConfigManager().send(player, "input-cancelled");
                 if (session.onCancel() != null) session.onCancel().run();
                 return;

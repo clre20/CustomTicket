@@ -41,6 +41,21 @@ public class TicketManager {
         this.KEY_TICKET_REV = new NamespacedKey(plugin, "ticket_rev");
     }
 
+    /** 門票 ID → 檔案位置（子資料夾裡的門票寫回原位置）。 */
+    private final Map<String, File> files = new java.util.HashMap<>();
+    /** 門票用到的物品種類（開容器同步時先用種類過濾，不是這些種類的物品不讀 PDC）。 */
+    private final java.util.Set<Material> materials = java.util.EnumSet.noneOf(Material.class);
+    private final Object writeLock = new Object();
+
+    private clre20.customTicket.config.ConfigManager cfg() {
+        return plugin.getConfigManager();
+    }
+
+    /** 這個種類是否可能是門票。 */
+    public boolean isTicketMaterial(Material material) {
+        return materials.contains(material);
+    }
+
     public static boolean isValidName(String name) {
         return name != null && NAME_PATTERN.matcher(name).matches();
     }
@@ -52,24 +67,40 @@ public class TicketManager {
     public void loadAll() {
         tickets.clear();
         if (!dataFolder.exists() && !dataFolder.mkdirs()) {
-            plugin.getLogger().warning("無法建立資料夾: " + dataFolder.getPath());
+            plugin.getLogger().warning(cfg().console("folder-failed", "%path%", dataFolder.getPath()));
             return;
         }
-        File[] files = dataFolder.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
-        if (files == null) return;
-        for (File file : files) {
+        files.clear();
+        materials.clear();
+        // 可用子資料夾分類（data/活動/xxx.yml）；門票 ID 是檔名，全部資料夾不能重複
+        java.util.List<java.nio.file.Path> found = new ArrayList<>();
+        try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(dataFolder.toPath(), 8)) {
+            walk.filter(f -> java.nio.file.Files.isRegularFile(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    && f.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".yml")).sorted().forEach(found::add);
+        } catch (IOException e) {
+            plugin.getLogger().warning(cfg().console("folder-failed", "%path%", dataFolder.getPath()));
+        }
+        for (java.nio.file.Path path : found) {
+            File file = path.toFile();
             String id = file.getName().substring(0, file.getName().length() - 4);
             if (!isValidName(id)) {
-                plugin.getLogger().warning("略過名稱不合法的門票檔案: " + file.getName());
+                plugin.getLogger().warning(cfg().console("invalid-file", "%file%", file.getName()));
+                continue;
+            }
+            if (tickets.containsKey(key(id))) {
+                plugin.getLogger().warning(cfg().console("duplicate-file", "%file%", dataFolder.toPath().relativize(path).toString()));
                 continue;
             }
             try {
-                tickets.put(key(id), load(id, YamlConfiguration.loadConfiguration(file)));
+                Ticket t = load(id, YamlConfiguration.loadConfiguration(file));
+                tickets.put(key(id), t);
+                files.put(key(id), file);
+                if (t.getBaseItem() != null) materials.add(t.getBaseItem().getType());
             } catch (Exception e) {
-                plugin.getLogger().warning("讀取門票 " + file.getName() + " 失敗: " + e.getMessage());
+                plugin.getLogger().warning(cfg().console("load-failed", "%file%", file.getName(), "%reason%", e.getMessage()));
             }
         }
-        plugin.getLogger().info("已載入 " + tickets.size() + " 張門票。");
+        plugin.getLogger().info(cfg().console("loaded", "%count%", tickets.size()));
     }
 
     private Ticket load(String id, YamlConfiguration yml) {
@@ -79,7 +110,7 @@ public class TicketManager {
             try {
                 t.setBaseItem(ItemStack.deserializeBytes(Base64.getDecoder().decode(encoded)));
             } catch (Exception e) {
-                plugin.getLogger().warning("門票 " + id + " 的物品資料損毀，改用 material 欄位: " + e.getMessage());
+                plugin.getLogger().warning(cfg().console("item-broken", "%id%", id, "%reason%", e.getMessage()));
             }
         }
         if (t.getBaseItem() == null) {
@@ -105,7 +136,7 @@ public class TicketManager {
         ItemStack base = ticket.getBaseItem() == null ? new ItemStack(Material.PAPER) : ticket.getBaseItem();
         yml.set("item", Base64.getEncoder().encodeToString(base.serializeAsBytes()));
         yml.set("material", base.getType().name());
-        yml.setInlineComments("material", List.of("僅供閱讀，實際物品以 item 欄位為準"));
+        yml.setInlineComments("material", List.of("read only / 僅供閱讀，實際物品以 item 欄位為準"));
         yml.set("name", ticket.getDisplayName());
         yml.set("lore", ticket.getLore());
         yml.set("prompt", ticket.getPrompt());
@@ -113,24 +144,41 @@ public class TicketManager {
         yml.set("permission", ticket.getPermission());
         yml.set("cooldown", ticket.getCooldown());
         yml.set("glow", ticket.isGlow());
-        try {
-            if (!dataFolder.exists()) dataFolder.mkdirs();
-            yml.save(new File(dataFolder, ticket.getId() + ".yml"));
-        } catch (IOException e) {
-            plugin.getLogger().severe("儲存門票 " + ticket.getId() + " 失敗: " + e.getMessage());
-            return false;
-        }
+        // 主執行緒序列化，背景寫檔（依序寫入）；子資料夾裡的門票寫回原位置
+        File target = files.computeIfAbsent(key(ticket.getId()), k -> new File(dataFolder, ticket.getId() + ".yml"));
+        String content = yml.saveToString();
+        String id = ticket.getId();
+        Runnable write = () -> {
+            synchronized (writeLock) {
+                try {
+                    if (target.getParentFile() != null) target.getParentFile().mkdirs();
+                    java.nio.file.Path tmp = target.toPath().resolveSibling(target.getName() + ".tmp");
+                    java.nio.file.Files.writeString(tmp, content, java.nio.charset.StandardCharsets.UTF_8);
+                    java.nio.file.Files.move(tmp, target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException e) {
+                    plugin.getLogger().severe(cfg().console("save-failed", "%id%", id, "%reason%", e.getMessage()));
+                }
+            }
+        };
+        if (plugin.isEnabled()) org.bukkit.Bukkit.getScheduler().runTaskAsynchronously(plugin, write);
+        else write.run();
         tickets.put(key(ticket.getId()), ticket);
+        materials.add(base.getType());
         return true;
     }
 
     public boolean delete(String id) {
         Ticket removed = tickets.remove(key(id));
         if (removed == null) return false;
-        File file = new File(dataFolder, removed.getId() + ".yml");
-        if (file.exists() && !file.delete()) {
-            plugin.getLogger().warning("無法刪除檔案: " + file.getPath());
-        }
+        File file = files.remove(key(id));
+        File target = file != null ? file : new File(dataFolder, removed.getId() + ".yml");
+        org.bukkit.Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            synchronized (writeLock) {
+                if (target.exists() && !target.delete()) {
+                    plugin.getLogger().warning(cfg().console("delete-failed", "%path%", target.getPath()));
+                }
+            }
+        });
         return true;
     }
 

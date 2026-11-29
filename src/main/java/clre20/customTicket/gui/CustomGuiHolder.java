@@ -77,9 +77,9 @@ public abstract class CustomGuiHolder implements InventoryHolder {
     protected static List<String> valueLines(List<String> values, String empty) {
         List<String> lines = new ArrayList<>();
         if (values.isEmpty()) {
-            lines.add("&8  " + empty);
+            lines.add(CustomTicket.getInstance().getConfigManager().text("value-empty", "%text%", empty));
         } else {
-            for (String v : values) lines.add("&8  » &r" + v);
+            for (String v : values) lines.add(CustomTicket.getInstance().getConfigManager().text("value-line", "%value%", v));
         }
         return lines;
     }

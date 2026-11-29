@@ -30,7 +30,7 @@ public class ConfirmUseGui extends CustomGuiHolder {
 
         List<String> prompt = new ArrayList<>();
         if (ticket.getPrompt().isEmpty()) {
-            prompt.add("&e確定要使用 &r" + ticket.getDisplayName() + " &e嗎？");
+            prompt.addAll(plugin.getConfigManager().lines("confirm.default-prompt", "%name%", ticket.getDisplayName()));
         } else {
             for (String line : ticket.getPrompt()) prompt.add(CommandExecutorService.applyPlaceholders(player, line));
         }
@@ -40,9 +40,10 @@ public class ConfirmUseGui extends CustomGuiHolder {
         inventory.setItem(SLOT_TICKET, preview);
 
         List<String> yesLore = new ArrayList<>(prompt);
-        yesLore.addAll(List.of("", "&7將消耗 &e1 &7張門票"));
-        inventory.setItem(SLOT_YES, button(Material.LIME_CONCRETE, "&a&l是", yesLore));
-        inventory.setItem(SLOT_NO, button(Material.RED_CONCRETE, "&c&l否", "&7不使用門票"));
+        yesLore.addAll(plugin.getConfigManager().lines("confirm.yes.lore"));
+        inventory.setItem(SLOT_YES, button(Material.LIME_CONCRETE, plugin.getConfigManager().text("confirm.yes.name"), yesLore));
+        inventory.setItem(SLOT_NO, button(Material.RED_CONCRETE, plugin.getConfigManager().text("confirm.no.name"),
+                plugin.getConfigManager().lines("confirm.no.lore")));
         fill(Material.GRAY_STAINED_GLASS_PANE);
     }
 

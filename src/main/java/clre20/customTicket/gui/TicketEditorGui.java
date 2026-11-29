@@ -34,53 +34,54 @@ public class TicketEditorGui extends EditorGui {
     }
 
     private void render() {
+        var cfg = plugin.getConfigManager();
         inventory.clear();
         Ticket t = session.getDraft();
 
         if (t.getBaseItem() == null) {
-            inventory.setItem(SLOT_ITEM, button(Material.BARRIER, "&c尚未設定門票物品",
-                    "&7左鍵點擊下方背包中的物品", "&7即可設為門票物品"));
+            inventory.setItem(SLOT_ITEM, button(Material.BARRIER, cfg.text("editor.no-item.name"), cfg.lines("editor.no-item.lore")));
         } else {
             ItemStack preview = plugin.getTicketManager().buildPreview(t);
             preview.editMeta(meta -> {
                 List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
                 lore.add(TextUtil.parseItem(" "));
-                lore.add(TextUtil.parseItem("&8[門票預覽] &7點擊背包物品可更換"));
+                lore.add(TextUtil.parseItem(cfg.text("editor.preview-hint")));
                 meta.lore(lore);
             });
             inventory.setItem(SLOT_ITEM, preview);
         }
 
-        inventory.setItem(SLOT_NAME, button(Material.NAME_TAG, "&e門票名稱",
-                "&7目前: &r" + t.getDisplayName(), "", "&a左鍵 &7修改"));
+        inventory.setItem(SLOT_NAME, button(Material.NAME_TAG, cfg.text("editor.name.name"),
+                cfg.lines("editor.name.lore", "%value%", t.getDisplayName())));
 
-        List<String> lore = new ArrayList<>(List.of("&7目前:"));
-        lore.addAll(valueLines(t.getLore(), "(無)"));
-        lore.addAll(List.of("", "&a左鍵 &7修改"));
-        inventory.setItem(SLOT_LORE, button(Material.WRITABLE_BOOK, "&e門票描述", lore));
+        String none = cfg.text("value-none");
+        List<String> lore = new ArrayList<>(cfg.lines("editor.lore.header"));
+        lore.addAll(valueLines(t.getLore(), none));
+        lore.addAll(cfg.lines("editor.lore.footer"));
+        inventory.setItem(SLOT_LORE, button(Material.WRITABLE_BOOK, cfg.text("editor.lore.name"), lore));
 
-        List<String> cmds = new ArrayList<>(List.of("&7共 &e" + t.getCommands().size() + " &7條指令:"));
-        cmds.addAll(valueLines(t.getCommands(), "(無)"));
-        cmds.addAll(List.of("", "&a左鍵 &7管理指令"));
-        inventory.setItem(SLOT_COMMANDS, button(Material.COMMAND_BLOCK, "&e右鍵執行的指令", cmds));
+        List<String> cmds = new ArrayList<>(cfg.lines("editor.commands.header", "%count%", t.getCommands().size()));
+        cmds.addAll(valueLines(t.getCommands(), none));
+        cmds.addAll(cfg.lines("editor.commands.footer"));
+        inventory.setItem(SLOT_COMMANDS, button(Material.COMMAND_BLOCK, cfg.text("editor.commands.name"), cmds));
 
-        List<String> prompt = new ArrayList<>(List.of("&7使用門票時於確認介面顯示:"));
-        prompt.addAll(valueLines(t.getPrompt(), "(無)"));
-        prompt.addAll(List.of("", "&a左鍵 &7修改"));
-        inventory.setItem(SLOT_PROMPT, button(Material.OAK_SIGN, "&e提示詞", prompt));
+        List<String> prompt = new ArrayList<>(cfg.lines("editor.prompt.header"));
+        prompt.addAll(valueLines(t.getPrompt(), none));
+        prompt.addAll(cfg.lines("editor.prompt.footer"));
+        inventory.setItem(SLOT_PROMPT, button(Material.OAK_SIGN, cfg.text("editor.prompt.name"), prompt));
 
-        inventory.setItem(SLOT_PERMISSION, button(Material.TRIPWIRE_HOOK, "&e使用權限",
-                "&7目前: &f" + (t.hasPermission() ? t.getPermission() : "無 (所有人可用)"), "", "&a左鍵 &7修改"));
+        inventory.setItem(SLOT_PERMISSION, button(Material.TRIPWIRE_HOOK, cfg.text("editor.permission.name"),
+                cfg.lines("editor.permission.lore", "%value%", t.hasPermission() ? t.getPermission() : cfg.text("editor.permission.none"))));
 
-        inventory.setItem(SLOT_COOLDOWN, button(Material.CLOCK, "&e冷卻時間",
-                "&7目前: &f" + (t.getCooldown() > 0 ? t.getCooldown() + " 秒" : "無"), "", "&a左鍵 &7修改"));
+        inventory.setItem(SLOT_COOLDOWN, button(Material.CLOCK, cfg.text("editor.cooldown.name"),
+                cfg.lines("editor.cooldown.lore", "%value%", t.getCooldown() > 0
+                        ? cfg.text("editor.cooldown.seconds", "%seconds%", t.getCooldown()) : cfg.text("editor.cooldown.none"))));
 
-        inventory.setItem(SLOT_GLOW, button(t.isGlow() ? Material.ENCHANTED_BOOK : Material.BOOK, "&e附魔光效",
-                "&7目前: " + (t.isGlow() ? "&a開啟" : "&c關閉"), "", "&a左鍵 &7切換"));
+        inventory.setItem(SLOT_GLOW, button(t.isGlow() ? Material.ENCHANTED_BOOK : Material.BOOK, cfg.text("editor.glow.name"),
+                cfg.lines("editor.glow.lore", "%value%", cfg.text(t.isGlow() ? "editor.glow.on" : "editor.glow.off"))));
 
-        inventory.setItem(SLOT_SAVE, button(Material.LIME_CONCRETE, "&a&l確定並儲存",
-                "&7儲存門票設定", "&7已發出的門票會自動更新"));
-        inventory.setItem(SLOT_CANCEL, button(Material.RED_CONCRETE, "&c&l取消", "&7放棄所有變更"));
+        inventory.setItem(SLOT_SAVE, button(Material.LIME_CONCRETE, cfg.text("editor.save.name"), cfg.lines("editor.save.lore")));
+        inventory.setItem(SLOT_CANCEL, button(Material.RED_CONCRETE, cfg.text("editor.cancel.name"), cfg.lines("editor.cancel.lore")));
 
         fill(Material.GRAY_STAINED_GLASS_PANE);
     }
@@ -109,7 +110,8 @@ public class TicketEditorGui extends EditorGui {
             case SLOT_LORE -> askInput(player, "input-lore", text -> t.setLore(splitLines(text)), () -> reopen(player));
             case SLOT_PROMPT -> askInput(player, "input-prompt", text -> t.setPrompt(splitLines(text)), () -> reopen(player));
             case SLOT_PERMISSION -> askInput(player, "input-permission",
-                    text -> t.setPermission(text.equals("無") || text.equalsIgnoreCase("none") ? "" : text.replace(" ", "")),
+                    text -> t.setPermission(text.equals(plugin.getConfigManager().raw("words.none")) || text.equalsIgnoreCase("none")
+                            ? "" : text.replace(" ", "")),
                     () -> reopen(player));
             case SLOT_COOLDOWN -> askInput(player, "input-cooldown", text -> {
                 try {
@@ -159,7 +161,7 @@ public class TicketEditorGui extends EditorGui {
 
     /** 以 | 分行，輸入「清除」代表清空。 */
     static List<String> splitLines(String text) {
-        if (text.equals("清除") || text.equalsIgnoreCase("clear")) return new ArrayList<>();
+        if (text.equals(clre20.customTicket.CustomTicket.getInstance().getConfigManager().raw("words.clear")) || text.equalsIgnoreCase("clear")) return new ArrayList<>();
         return new ArrayList<>(Arrays.asList(text.split("\\|", -1)));
     }
 }
