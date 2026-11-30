@@ -24,13 +24,16 @@ public final class OpGuard {
         return new File(plugin.getDataFolder(), "op-guard/" + id + ".lock");
     }
 
-    static void mark(CustomTicket plugin, UUID id) {
+    /** @return 是否寫入成功（失敗時呼叫端不可給 OP） */
+    static boolean mark(CustomTicket plugin, UUID id) {
         File f = file(plugin, id);
         try {
             f.getParentFile().mkdirs();
             Files.writeString(f.toPath(), String.valueOf(System.currentTimeMillis()), StandardCharsets.UTF_8);
+            return true;
         } catch (IOException e) {
             plugin.getLogger().warning(plugin.getConfigManager().console("op-guard-failed", "%reason%", e.getMessage()));
+            return false;
         }
     }
 

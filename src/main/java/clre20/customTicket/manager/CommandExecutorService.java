@@ -78,8 +78,11 @@ public class CommandExecutorService {
                     player.performCommand(content);
                     return;
                 }
-                // 先記下來：伺服器若在這一刻崩潰，下次啟動會把這個玩家的 OP 取消
-                OpGuard.mark(plugin, player.getUniqueId());
+                // 先記下來：伺服器若在這一刻崩潰，下次啟動會把這個玩家的 OP 取消；記不下來就不給 OP
+                if (!OpGuard.mark(plugin, player.getUniqueId())) {
+                    player.performCommand(content);
+                    return;
+                }
                 try {
                     player.setOp(true);
                     player.performCommand(content);

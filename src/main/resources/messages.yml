@@ -222,7 +222,7 @@ console:
   messages-migrated: "已把 config.yml 裡的訊息搬到 messages.yml（你改過的文字都保留）"
   command-failed: "執行門票指令失敗 (%command%)，原因: %reason%"
   op-disabled: "門票指令使用了 [op] 前綴，但 config 的 commands.allow-op-prefix 是 false，改以玩家身分執行：%command%"
-  op-guard-failed: "無法寫入 OP 保護標記：%reason%"
+  op-guard-failed: "無法寫入 OP 保護標記，這次改用玩家身分執行：%reason%"
   op-guard-restored: "上次執行 [op] 指令時伺服器中斷，已取消 %player% 殘留的 OP"
   cooldown-save-failed: "無法儲存冷卻資料：%reason%"
   folder-failed: "無法讀取或建立資料夾: %path%"
