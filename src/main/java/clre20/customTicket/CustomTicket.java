@@ -82,7 +82,9 @@ public final class CustomTicket extends JavaPlugin {
         log("&8==========================================");
 
         if (getServer().getPluginManager().isPluginEnabled("HttpHub") && clre20.httpHub.api.HttpHubAPI.isAvailable()) {
-            clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, "clre20/CustomTicket", getPluginMeta().getVersion(), "customticket.version", null);
+            if (configManager.updateCheckEnabled()) {
+                clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, "clre20/CustomTicket", getPluginMeta().getVersion(), "customticket.version", null);
+            }
         } else if (configManager.updateCheckEnabled()) {
             updateChecker.check(result -> {
                 if (result.success() && result.newer()) {
