@@ -40,10 +40,10 @@ public class ConfirmUseGui extends CustomGuiHolder {
         inventory.setItem(SLOT_TICKET, preview);
 
         List<String> yesLore = new ArrayList<>(prompt);
-        yesLore.addAll(plugin.getConfigManager().lines("confirm.yes.lore"));
-        inventory.setItem(SLOT_YES, button(Material.LIME_CONCRETE, plugin.getConfigManager().text("confirm.yes.name"), yesLore));
-        inventory.setItem(SLOT_NO, button(Material.RED_CONCRETE, plugin.getConfigManager().text("confirm.no.name"),
-                plugin.getConfigManager().lines("confirm.no.lore")));
+        yesLore.addAll(plugin.getConfigManager().lines("confirm.accept.lore"));
+        inventory.setItem(SLOT_YES, button(Material.LIME_CONCRETE, plugin.getConfigManager().text("confirm.accept.name"), yesLore));
+        inventory.setItem(SLOT_NO, button(Material.RED_CONCRETE, plugin.getConfigManager().text("confirm.deny.name"),
+                plugin.getConfigManager().lines("confirm.deny.lore")));
         fill(Material.GRAY_STAINED_GLASS_PANE);
     }
 

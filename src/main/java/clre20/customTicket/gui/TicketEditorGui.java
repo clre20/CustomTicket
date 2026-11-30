@@ -78,7 +78,7 @@ public class TicketEditorGui extends EditorGui {
                         ? cfg.text("editor.cooldown.seconds", "%seconds%", t.getCooldown()) : cfg.text("editor.cooldown.none"))));
 
         inventory.setItem(SLOT_GLOW, button(t.isGlow() ? Material.ENCHANTED_BOOK : Material.BOOK, cfg.text("editor.glow.name"),
-                cfg.lines("editor.glow.lore", "%value%", cfg.text(t.isGlow() ? "editor.glow.on" : "editor.glow.off"))));
+                cfg.lines("editor.glow.lore", "%value%", cfg.text(t.isGlow() ? "editor.glow.enabled" : "editor.glow.disabled"))));
 
         inventory.setItem(SLOT_SAVE, button(Material.LIME_CONCRETE, cfg.text("editor.save.name"), cfg.lines("editor.save.lore")));
         inventory.setItem(SLOT_CANCEL, button(Material.RED_CONCRETE, cfg.text("editor.cancel.name"), cfg.lines("editor.cancel.lore")));

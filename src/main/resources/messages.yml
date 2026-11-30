@@ -128,12 +128,12 @@ gui-text:
   confirm:
     default-prompt:
       - "&e確定要使用 &r%name% &e嗎？"
-    yes:
+    accept:
       name: "&a&l是"
       lore:
         - ""
         - "&7將消耗 &e1 &7張門票"
-    no:
+    deny:
       name: "&c&l否"
       lore:
         - "&7不使用門票"
@@ -188,8 +188,8 @@ gui-text:
         - "&a左鍵 &7修改"
     glow:
       name: "&e附魔光效"
-      on: "&a開啟"
-      off: "&c關閉"
+      enabled: "&a開啟"
+      disabled: "&c關閉"
       lore:
         - "&7目前: %value%"
         - ""
